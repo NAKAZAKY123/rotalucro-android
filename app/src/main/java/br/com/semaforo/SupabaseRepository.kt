@@ -27,10 +27,17 @@ object SupabaseRepository {
     }
 
     fun saveConfig(ctx: Context, url: String, anon: String) {
-        ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString("url", url.trim().trimEnd('/'))
-            .putString("anon", anon.trim())
-            .apply()
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val cleanUrl = url.trim().trimEnd('/')
+        val cleanAnon = anon.trim()
+        val changed = prefs.getString("url", "") != cleanUrl ||
+            prefs.getString("anon", "") != cleanAnon
+        val edit = prefs.edit().putString("url", cleanUrl).putString("anon", cleanAnon)
+        if (changed) {
+            edit.remove("user_id").remove("access_token")
+                .remove("refresh_token").remove("expires_at")
+        }
+        edit.apply()
     }
 
     fun config(ctx: Context): Pair<String, String> {
@@ -49,7 +56,7 @@ object SupabaseRepository {
         }
         val refreshToken = prefs.getString("refresh_token", null)
         require(!refreshToken.isNullOrBlank()) {
-            "A sessão salva é antiga e não possui token de renovação. Reconfigure a conexão do Supabase para autenticar novamente."
+            "A sessão salva é antiga e não possui token de renovação. Salve novamente a configuração do Supabase para autenticar."
         }
         return refreshSession(ctx, refreshToken)
     }
