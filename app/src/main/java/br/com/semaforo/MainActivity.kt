@@ -45,6 +45,7 @@ class MainActivity : Activity() {
         super.onResume()
         atual = this
         if (!::status.isInitialized) return
+        if (::dashboard.isInitialized) dashboard.atualizarDados()
         if (RideAccessibilityService.instance != null) {
             status.text = "🚦 SEMÁFORO ATIVO  •  toque para ajustes"
             status.setBackgroundColor(0xFF1B5E20.toInt())
