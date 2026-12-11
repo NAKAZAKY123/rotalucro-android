@@ -160,7 +160,7 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
         content.addView(space(10))
         content.addView(navButton("ATUALIZAR HISTÓRICO") { loadHistory() })
         content.addView(space(10))
-        val status = label("Buscando lançamentos...", 13, MUTED, false)
+        val status = label("Buscando lançamentos...", 13, MUTED, false).apply { tag = "history_status" }
         content.addView(status)
         loadHistory(status)
     }
