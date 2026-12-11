@@ -57,6 +57,7 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
         nav.addView(navButton("Visão geral") { showPage("inicio") }, LinearLayout.LayoutParams(0, dp(44), 1f))
         nav.addView(navButton("Calculadora") { showPage("calculadora") }, LinearLayout.LayoutParams(0, dp(44), 1f))
         nav.addView(navButton("Histórico") { showPage("historico") }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        nav.addView(navButton("Ofertas") { showPage("ofertas") }, LinearLayout.LayoutParams(0, dp(44), 1f))
         nav.addView(navButton("Semáforo") { activity.startActivity(android.content.Intent(activity, ConfigActivity::class.java)) }, LinearLayout.LayoutParams(0, dp(44), 1f))
         addView(nav)
 
@@ -230,6 +231,51 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
                 }
             }
         }
+    }
+
+
+    private fun showOfferHistory() {
+        content.addView(label("Ofertas analisadas", 22, Color.WHITE, true))
+        content.addView(label("Registro local das ofertas que o copiloto identificou. Uma oferta não significa corrida aceita ou ganho recebido.", 13, MUTED, false))
+        content.addView(space(10))
+        val offers = RideOfferStore.list(activity)
+        content.addView(label("${offers.length()} oferta(s) guardadas neste aparelho", 12, RED, true))
+        content.addView(space(8))
+        if (offers.length() == 0) {
+            content.addView(panel(label("Quando o Semáforo identificar uma oferta do Uber, 99 ou inDrive, ela aparecerá aqui.", 13, MUTED, false)))
+            return
+        }
+        for (i in 0 until offers.length()) {
+            val item = offers.getJSONObject(i)
+            val card = card()
+            val app = item.optString("app", "App")
+            val value = item.optDouble("valor")
+            val km = item.optDouble("km")
+            val minutes = item.optDouble("minutos")
+            val perKm = item.optDouble("porKm")
+            val perHour = item.optDouble("porHora")
+            val profit = item.optDouble("lucro")
+            val signal = item.optString("sinal", "amarelo").uppercase(Locale.ROOT)
+            val time = try {
+                java.time.Instant.ofEpochMilli(item.optLong("quando"))
+                    .atZone(ZoneId.systemDefault())
+                    .format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm"))
+            } catch (_: Exception) { "Data indisponível" }
+            card.addView(label("$app • $time", 12, MUTED, true))
+            card.addView(label("${money.format(value)} • ${fmt(km)} km • ${minutes.toInt()} min", 16, Color.WHITE, true))
+            card.addView(label("$signal  |  ${money.format(perKm)}/km  |  ${money.format(perHour)}/h", 12, RED, true))
+            card.addView(label("Lucro estimado: ${money.format(profit)}", 13, if (profit >= 0) GREEN else RED, true))
+            val reasons = item.optJSONArray("motivos")
+            if (reasons != null && reasons.length() > 0) {
+                val why = (0 until reasons.length()).joinToString(" • ") { reasons.optString(it) }
+                card.addView(label(why, 11, MUTED, false))
+            }
+            content.addView(card)
+        }
+        content.addView(navButton("LIMPAR HISTÓRICO DE OFERTAS") {
+            RideOfferStore.clear(activity)
+            showPage("ofertas")
+        })
     }
 
     private fun showCalculator() {
