@@ -5,5 +5,4 @@
     android:accessibilityFlags="flagRetrieveInteractiveWindows|flagIncludeNotImportantViews|flagReportViewIds"
     android:canRetrieveWindowContent="true"
     android:description="@string/acessibilidade_desc"
-    android:notificationTimeout="200"
-    android:packageNames="com.ubercab.driver,com.app99.driver,sinet.startup.inDriver" />
+    android:notificationTimeout="200" />

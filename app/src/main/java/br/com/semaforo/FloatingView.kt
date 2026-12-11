@@ -4,7 +4,9 @@ import android.content.Context
 import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
+import android.provider.Settings
 import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
@@ -135,19 +137,41 @@ class FloatingView(
         })
     }
 
-    fun show() {
-        if (attached) return
-        try { wm.addView(root, params); attached = true } catch (_: Exception) {}
+    /** Mostra o botão. Tenta pela acessibilidade e, se falhar, pela permissão de sobreposição. */
+    fun show(): String {
+        if (attached) return "ok"
+        val erro1 = try {
+            wm.addView(root, params); attached = true
+            return "ok (acessibilidade)"
+        } catch (e: Exception) { e.javaClass.simpleName + ": " + e.message }
+
+        val podeSobrepor = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(ctx)
+        if (podeSobrepor && Build.VERSION.SDK_INT >= 26) {
+            try {
+                params.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                val wm2 = ctx.applicationContext.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+                wm2.addView(root, params); attached = true; wmAtual = wm2
+                return "ok (sobreposição)"
+            } catch (e: Exception) {
+                params.type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+                return "ERRO: $erro1 / ${e.javaClass.simpleName}: ${e.message}"
+            }
+        }
+        return "ERRO: $erro1" + if (!podeSobrepor) " (sem permissão de sobreposição)" else ""
     }
+
+    private var wmAtual: WindowManager = wm
 
     fun hide() {
         if (!attached) return
-        try { wm.removeView(root) } catch (_: Exception) {}
+        try { wmAtual.removeView(root) } catch (_: Exception) {}
         attached = false
+        wmAtual = wm
+        params.type = WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
     }
 
     private fun update() {
-        if (attached) try { wm.updateViewLayout(root, params) } catch (_: Exception) {}
+        if (attached) try { wmAtual.updateViewLayout(root, params) } catch (_: Exception) {}
     }
 
     fun showAnalysis(a: Analysis) {

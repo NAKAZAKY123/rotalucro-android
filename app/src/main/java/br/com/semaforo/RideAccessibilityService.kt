@@ -9,6 +9,7 @@ import android.speech.tts.TextToSpeech
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 import java.util.Locale
 
 /**
@@ -25,6 +26,7 @@ class RideAccessibilityService : AccessibilityService(),
     private var agendado = false
     private var ultimaAssinatura = ""
     private var ultimaHora = 0L
+    private var ultimoDiag = 0L
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -39,7 +41,9 @@ class RideAccessibilityService : AccessibilityService(),
                 tts?.language = Locale.forLanguageTag("pt-BR"); ttsOk = true
             }
         }
+        Diag.conectou(this)
         aplicarVisibilidade()
+        Toast.makeText(this, "🚦 Semáforo do RotaLucro ligado", Toast.LENGTH_LONG).show()
     }
 
     override fun onSharedPreferenceChanged(p: SharedPreferences?, key: String?) {
@@ -47,12 +51,24 @@ class RideAccessibilityService : AccessibilityService(),
     }
 
     private fun aplicarVisibilidade() {
-        if (Config.load(this).mostrarBotao) overlay?.show() else overlay?.hide()
+        if (Config.load(this).mostrarBotao) mostrarBotao() else overlay?.hide()
+    }
+
+    /** Coloca o botão na tela e registra no diagnóstico. */
+    fun mostrarBotao(): String {
+        val r = overlay?.show() ?: "ERRO: serviço sem botão"
+        Diag.botao(this, r)
+        if (r.startsWith("ERRO")) {
+            Toast.makeText(this, "RotaLucro: não consegui mostrar o botão. Abra Ajustes > Diagnóstico.", Toast.LENGTH_LONG).show()
+        }
+        return r
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
-        if (pkg !in RideParser.APPS) return
+        if (RideParser.appDe(pkg) == null) return
+        val t = SystemClock.elapsedRealtime()
+        if (t - ultimoDiag > 3000) { ultimoDiag = t; Diag.evento(this, pkg) }
         // Junta vários eventos seguidos em uma única leitura
         if (!agendado) {
             agendado = true
@@ -66,10 +82,15 @@ class RideAccessibilityService : AccessibilityService(),
         if (raizes.isEmpty()) rootInActiveWindow?.let { raizes += it }
 
         for (raiz in raizes) {
-            val app = RideParser.APPS[raiz.packageName?.toString()] ?: continue
+            val pkg = raiz.packageName?.toString()
+            val app = RideParser.appDe(pkg) ?: continue
             val textos = ArrayList<String>()
             coletar(raiz, textos, 0)
-            val oferta = RideParser.parse(textos, app) ?: continue
+            val oferta = RideParser.parse(textos, app)
+            Diag.leitura(this, pkg ?: "?", textos,
+                if (oferta == null) "não reconheceu corrida nesta tela"
+                else "corrida: R$ ${RideEvaluator.fmt(oferta.price)} • ${RideEvaluator.fmt(oferta.km)} km • ${oferta.minutes.toInt()} min")
+            if (oferta == null) continue
 
             val agora = SystemClock.elapsedRealtime()
             val ass = oferta.signature()
@@ -97,7 +118,7 @@ class RideAccessibilityService : AccessibilityService(),
         if (Config.load(this).preencherSite) MainActivity.atual?.enviarCorrida(a)
 
         handler.post {
-            if (Config.load(this).mostrarBotao) overlay?.show()
+            if (Config.load(this).mostrarBotao) mostrarBotao()
             overlay?.showAnalysis(a)
             if (Config.load(this).falar && ttsOk) {
                 tts?.speak(RideEvaluator.speech(a), TextToSpeech.QUEUE_FLUSH, null, "semaforo")

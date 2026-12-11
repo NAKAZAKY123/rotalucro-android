@@ -28,6 +28,19 @@ object RideParser {
         "sinet.startup.inDriver" to "inDrive"
     )
 
+    /** Descobre o app de corrida pelo pacote (aceita variações de nome). */
+    fun appDe(pkg: String?): String? {
+        if (pkg == null) return null
+        APPS[pkg]?.let { return it }
+        val p = pkg.lowercase()
+        return when {
+            "ubercab" in p && "eats" !in p -> "Uber"
+            "app99" in p || "taxis99" in p || "com.didiglobal.driver" in p -> "99"
+            "indriver" in p -> "inDrive"
+            else -> null
+        }
+    }
+
     private val PRICE = Regex("""R\$\s*(\d{1,3}(?:\.\d{3})+,\d{1,2}|\d+(?:[.,]\d{1,2})?)""")
     private val KM = Regex("""(\d+(?:[.,]\d+)?)\s*km\b""", RegexOption.IGNORE_CASE)
     private val METERS = Regex("""(?<![\d.,])(\d{1,4})\s*m\b""")

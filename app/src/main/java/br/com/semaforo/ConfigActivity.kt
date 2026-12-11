@@ -2,6 +2,8 @@ package br.com.semaforo
 
 import android.app.Activity
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.graphics.Typeface
 import android.os.Bundle
 import android.provider.Settings
@@ -19,6 +21,7 @@ import android.widget.Toast
 class ConfigActivity : Activity() {
 
     private lateinit var status: TextView
+    private lateinit var diag: TextView
     private lateinit var custoKm: EditText
     private lateinit var minKm: EditText
     private lateinit var minHora: EditText
@@ -102,6 +105,46 @@ class ConfigActivity : Activity() {
             setOnClickListener { testar(Offer("Teste", 7.50, 8.2, 2.4, 5.8, 31.0, false, 4.52)) }
         })
 
+        col.addView(secao("Diagnóstico"))
+        col.addView(TextView(this).apply {
+            text = "Se o botão 🚦 não aparecer ou não ler a corrida, toque em \"Mostrar botão agora\". " +
+                "Se não resolver, toque em \"Enviar diagnóstico\" e mande para o suporte."
+            textSize = 13f
+        })
+        col.addView(Button(this).apply {
+            text = "Mostrar botão agora"
+            setOnClickListener {
+                val s = RideAccessibilityService.instance
+                val r = s?.mostrarBotao() ?: "Leitura de tela desligada — ative no botão 1"
+                Toast.makeText(context, r, Toast.LENGTH_LONG).show()
+                atualizarDiag()
+            }
+        })
+        col.addView(Button(this).apply {
+            text = "Permitir aparecer sobre outros apps"
+            setOnClickListener {
+                if (Build.VERSION.SDK_INT >= 23) startActivity(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                )
+            }
+        })
+        col.addView(Button(this).apply {
+            text = "Enviar diagnóstico (WhatsApp, e-mail…)"
+            setOnClickListener {
+                startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "Diagnóstico RotaLucro")
+                    putExtra(Intent.EXTRA_TEXT, Diag.resumo(this@ConfigActivity))
+                }, "Enviar diagnóstico"))
+            }
+        })
+        diag = TextView(this).apply {
+            textSize = 12f; setTextIsSelectable(true)
+            setPadding(px(10), px(10), px(10), px(10))
+            setBackgroundColor(0x22FFFFFF)
+        }
+        col.addView(diag)
+
         col.addView(TextView(this).apply {
             text = "Como funciona: R$/km = valor ÷ (km até o passageiro + km da viagem). " +
                 "R$/hora = valor ÷ tempo total. Lucro = valor − (km total × custo por km).\n\n" +
@@ -119,7 +162,10 @@ class ConfigActivity : Activity() {
         val ativo = RideAccessibilityService.instance != null
         status.text = if (ativo) "✅ Semáforo ATIVO" else "❌ Semáforo DESLIGADO — ative a acessibilidade"
         status.setBackgroundColor(if (ativo) 0xFFC8E6C9.toInt() else 0xFFFFCDD2.toInt())
+        atualizarDiag()
     }
+
+    private fun atualizarDiag() { diag.text = Diag.resumo(this) }
 
     private fun secao(t: String) = TextView(this).apply {
         text = t; textSize = 18f; typeface = Typeface.DEFAULT_BOLD

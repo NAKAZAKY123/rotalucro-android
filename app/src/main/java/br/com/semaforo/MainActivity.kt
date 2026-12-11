@@ -43,7 +43,7 @@ class MainActivity : Activity() {
             text = "🚦 Semáforo desligado — toque aqui para ativar a leitura das corridas"
             setTextColor(0xFFFFFFFF.toInt()); setBackgroundColor(0xFFC62828.toInt())
             typeface = Typeface.DEFAULT_BOLD; gravity = Gravity.CENTER
-            setPadding(px(12), px(10), px(12), px(10))
+            setPadding(px(12), px(8), px(12), px(8)); textSize = 13f
             setOnClickListener { startActivity(Intent(this@MainActivity, ConfigActivity::class.java)) }
         }
         erro = TextView(this).apply {
@@ -85,7 +85,13 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         atual = this
-        aviso.visibility = if (RideAccessibilityService.instance != null) View.GONE else View.VISIBLE
+        if (RideAccessibilityService.instance != null) {
+            aviso.text = "🚦 Semáforo ligado  •  toque para Ajustes e Diagnóstico"
+            aviso.setBackgroundColor(0xFF1B5E20.toInt())
+        } else {
+            aviso.text = "🚦 Semáforo desligado — toque aqui para ativar a leitura das corridas"
+            aviso.setBackgroundColor(0xFFC62828.toInt())
+        }
         web.evaluateJavascript("window.__rotaPonteSync && window.__rotaPonteSync()", null)
     }
 
