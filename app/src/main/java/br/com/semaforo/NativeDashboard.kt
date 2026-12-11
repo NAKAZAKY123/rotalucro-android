@@ -128,6 +128,8 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
         })
     }
 
+    fun atualizarDados() { carregarSupabase() }
+
     private fun carregarSupabase() {
         if (!SupabaseRepository.configured(activity)) return
         executor.execute {
