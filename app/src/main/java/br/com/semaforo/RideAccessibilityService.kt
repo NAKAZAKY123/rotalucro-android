@@ -113,7 +113,8 @@ class RideAccessibilityService : AccessibilityService(),
     }
 
     fun mostrar(a: Analysis) {
-        // Guarda e envia para o RotaLucro
+        // Guarda a análise no histórico local sem contabilizar a oferta como ganho recebido.
+        RideOfferStore.save(this, a)
         Config.prefs(this).edit().putString("ultimaCorrida", WebBridge.toJson(a).toString()).apply()
         if (Config.load(this).preencherSite) MainActivity.atual?.enviarCorrida(a)
 
