@@ -15,6 +15,9 @@ import android.widget.TextView
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /**
  * Interface 100% nativa Android. Os dados financeiros ficam locais nesta primeira etapa;
@@ -62,6 +65,7 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
         scroller.addView(content)
         addView(scroller, LayoutParams(-1, 0, 1f))
         showPage("inicio")
+        carregarSupabase()
     }
 
     fun atualizarCorrida(a: Analysis) {
@@ -75,8 +79,9 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
     }
 
     private fun showHome() {
-        val income = prefs.getFloat("income", 0f).toDouble()
-        val expense = prefs.getFloat("expense", 0f).toDouble()
+        val weekKey = LocalDate.now().with(java.time.DayOfWeek.MONDAY).toString()
+        val income = prefs.getFloat("income_$weekKey", 0f).toDouble()
+        val expense = prefs.getFloat("expense_$weekKey", 0f).toDouble()
         val goal = prefs.getFloat("goal", 2700f).toDouble()
         val balance = income - expense
         content.addView(label("Seu painel", 22, Color.WHITE, true))
@@ -127,7 +132,9 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
         if (!SupabaseRepository.configured(activity)) return
         executor.execute {
             try {
-                val entries = SupabaseRepository.listEntries(activity)
+                val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+                val start = monday.atStartOfDay(ZoneId.systemDefault()).toInstant().toString()
+                val entries = SupabaseRepository.listEntries(activity, start)
                 var gains = 0.0
                 var expenses = 0.0
                 for (i in 0 until entries.length()) {
@@ -135,7 +142,9 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
                     if (item.optString("type") == "income") gains += item.optDouble("amount")
                     else expenses += item.optDouble("amount")
                 }
-                prefs.edit().putFloat("income", gains.toFloat()).putFloat("expense", expenses.toFloat()).apply()
+                val weekKey = monday.toString()
+                prefs.edit().putFloat("income_$weekKey", gains.toFloat())
+                    .putFloat("expense_$weekKey", expenses.toFloat()).apply()
                 activity.runOnUiThread { if (currentPage == "inicio") showPage("inicio") }
             } catch (_: Exception) { }
         }
@@ -175,12 +184,44 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
     private fun saveEntry(amount: EditText, description: EditText, isIncome: Boolean) {
         val value = amount.number()
         if (value <= 0) { amount.error = "Informe um valor maior que zero"; return }
-        val key = if (isIncome) "income" else "expense"
-        val total = prefs.getFloat(key, 0f) + value.toFloat()
-        prefs.edit().putFloat(key, total).apply()
-        amount.text.clear()
-        description.text.clear()
-        showPage("inicio")
+        val monday = LocalDate.now().with(java.time.DayOfWeek.MONDAY)
+        val weekKey = monday.toString()
+        val key = if (isIncome) "income_$weekKey" else "expense_$weekKey"
+        if (SupabaseRepository.configured(activity)) {
+            amount.isEnabled = false
+            executor.execute {
+                try {
+                    val category = when {
+                        description.text.toString().contains("uber", true) -> "Uber"
+                        description.text.toString().contains("99") -> "99"
+                        description.text.toString().contains("recarga", true) -> "Recarga"
+                        description.text.toString().contains("combust", true) -> "Combustível"
+                        description.text.toString().contains("manuten", true) -> "Manutenção"
+                        description.text.toString().contains("alimenta", true) -> "Alimentação"
+                        else -> "Outros"
+                    }
+                    SupabaseRepository.insertEntry(activity, if (isIncome) "income" else "expense",
+                        category, value, description.text.toString().trim())
+                    carregarSupabase()
+                    activity.runOnUiThread {
+                        amount.isEnabled = true
+                        amount.text.clear()
+                        description.text.clear()
+                    }
+                } catch (e: Exception) {
+                    activity.runOnUiThread {
+                        amount.isEnabled = true
+                        amount.error = "Falha ao sincronizar: ${e.message}"
+                    }
+                }
+            }
+        } else {
+            val total = prefs.getFloat(key, 0f) + value.toFloat()
+            prefs.edit().putFloat(key, total).apply()
+            amount.text.clear()
+            description.text.clear()
+            showPage("inicio")
+        }
     }
 
     private fun metricCard(title: String, value: Double, color: Int): View {
