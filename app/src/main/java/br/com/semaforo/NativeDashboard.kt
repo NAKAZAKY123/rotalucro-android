@@ -121,6 +121,24 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
         })
     }
 
+    private fun carregarSupabase() {
+        if (!SupabaseRepository.configured(activity)) return
+        executor.execute {
+            try {
+                val entries = SupabaseRepository.listEntries(activity)
+                var gains = 0.0
+                var expenses = 0.0
+                for (i in 0 until entries.length()) {
+                    val item = entries.getJSONObject(i)
+                    if (item.optString("type") == "income") gains += item.optDouble("amount")
+                    else expenses += item.optDouble("amount")
+                }
+                prefs.edit().putFloat("income", gains.toFloat()).putFloat("expense", expenses.toFloat()).apply()
+                activity.runOnUiThread { if (currentPage == "inicio") showPage("inicio") }
+            } catch (_: Exception) { }
+        }
+    }
+
     private fun showCalculator() {
         content.addView(label("Calculadora de corrida", 22, Color.WHITE, true))
         content.addView(label("Veja quanto sobra depois do custo estimado por quilômetro.", 13, MUTED, false))
