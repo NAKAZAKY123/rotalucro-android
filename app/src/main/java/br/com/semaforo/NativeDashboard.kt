@@ -14,6 +14,7 @@ import android.widget.ScrollView
 import android.widget.TextView
 import java.text.NumberFormat
 import java.util.Locale
+import java.util.concurrent.Executors
 
 /**
  * Interface 100% nativa Android. Os dados financeiros ficam locais nesta primeira etapa;
@@ -30,6 +31,7 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
     private val calculatorResult = TextView(activity)
     private val lastRideText = TextView(activity)
     private var currentPage = "inicio"
+    private val executor = Executors.newSingleThreadExecutor()
 
     init {
         orientation = VERTICAL
