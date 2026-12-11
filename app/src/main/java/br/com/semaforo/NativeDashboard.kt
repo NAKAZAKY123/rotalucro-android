@@ -56,6 +56,7 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
         }
         nav.addView(navButton("Visão geral") { showPage("inicio") }, LinearLayout.LayoutParams(0, dp(44), 1f))
         nav.addView(navButton("Calculadora") { showPage("calculadora") }, LinearLayout.LayoutParams(0, dp(44), 1f))
+        nav.addView(navButton("Histórico") { showPage("historico") }, LinearLayout.LayoutParams(0, dp(44), 1f))
         nav.addView(navButton("Semáforo") { activity.startActivity(android.content.Intent(activity, ConfigActivity::class.java)) }, LinearLayout.LayoutParams(0, dp(44), 1f))
         addView(nav)
 
@@ -75,7 +76,7 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
     private fun showPage(page: String) {
         currentPage = page
         content.removeAllViews()
-        if (page == "inicio") showHome() else showCalculator()
+        when (page) {\n            "inicio" -> showHome()\n            "calculadora" -> showCalculator()\n            "historico" -> showHistory()\n            else -> showHome()\n        }
     }
 
     private fun showHome() {
@@ -149,6 +150,85 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
                     .putFloat("expense_$weekKey", expenses.toFloat()).apply()
                 activity.runOnUiThread { if (currentPage == "inicio") showPage("inicio") }
             } catch (_: Exception) { }
+        }
+    }
+
+
+    private fun showHistory() {
+        content.addView(label("Histórico de lançamentos", 22, Color.WHITE, true))
+        content.addView(label("Entradas e despesas registradas na sua conta.", 13, MUTED, false))
+        content.addView(space(10))
+        content.addView(navButton("ATUALIZAR HISTÓRICO") { loadHistory() })
+        content.addView(space(10))
+        val status = label("Buscando lançamentos...", 13, MUTED, false)
+        content.addView(status)
+        loadHistory(status)
+    }
+
+    private fun loadHistory(statusView: TextView? = null) {
+        val status = statusView ?: content.findViewWithTag<TextView>("history_status")
+        val target = status ?: label("Atualizando...", 13, MUTED, false).also {
+            it.tag = "history_status"
+            content.addView(it)
+        }
+        if (!SupabaseRepository.configured(activity)) {
+            target.text = "Conecte o Supabase para consultar o histórico sincronizado. Os totais locais continuam disponíveis no painel."
+            return
+        }
+        target.text = "Carregando lançamentos..."
+        executor.execute {
+            try {
+                val since = LocalDate.now().minusDays(30)
+                    .atStartOfDay(ZoneId.systemDefault()).toInstant().toString()
+                val entries = SupabaseRepository.listEntries(activity, since)
+                activity.runOnUiThread {
+                    if (currentPage != "historico") return@runOnUiThread
+                    content.removeViews(content.indexOfChild(target) + 1,
+                        (content.childCount - content.indexOfChild(target) - 1).coerceAtLeast(0))
+                    if (entries.length() == 0) {
+                        target.text = "Nenhum lançamento encontrado nos últimos 30 dias."
+                        return@runOnUiThread
+                    }
+                    target.text = "${entries.length()} lançamento(s) nos últimos 30 dias"
+                    for (i in 0 until entries.length()) {
+                        val item = entries.getJSONObject(i)
+                        val income = item.optString("type") == "income"
+                        val category = item.optString("category", "Outros")
+                        val note = item.optString("note")
+                        val amount = item.optDouble("amount")
+                        val dateRaw = item.optString("occurred_at")
+                        val date = try {
+                            java.time.OffsetDateTime.parse(dateRaw)
+                                .atZoneSameInstant(ZoneId.systemDefault())
+                                .format(DateTimeFormatter.ofPattern("dd/MM/yyyy • HH:mm"))
+                        } catch (_: Exception) { dateRaw }
+                        val entryCard = card()
+                        val line = LinearLayout(activity).apply {
+                            orientation = HORIZONTAL
+                            gravity = Gravity.CENTER_VERTICAL
+                        }
+                        val details = LinearLayout(activity).apply {
+                            orientation = VERTICAL
+                        }
+                        details.addView(label(category, 15, Color.WHITE, true))
+                        if (note.isNotBlank() && note != category) {
+                            details.addView(label(note, 12, MUTED, false))
+                        }
+                        details.addView(label(date, 10, MUTED, false))
+                        line.addView(details, LinearLayout.LayoutParams(0, -2, 1f))
+                        val value = label((if (income) "+" else "−") + money.format(amount),
+                            14, if (income) GREEN else RED, true)
+                        value.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                        line.addView(value)
+                        entryCard.addView(line)
+                        content.addView(entryCard)
+                    }
+                }
+            } catch (e: Exception) {
+                activity.runOnUiThread {
+                    target.text = "Não foi possível carregar o histórico: ${e.message}"
+                }
+            }
         }
     }
 
