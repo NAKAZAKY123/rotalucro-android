@@ -77,7 +77,13 @@ class NativeDashboard(private val activity: MainActivity) : LinearLayout(activit
     private fun showPage(page: String) {
         currentPage = page
         content.removeAllViews()
-        when (page) {\n            "inicio" -> showHome()\n            "calculadora" -> showCalculator()\n            "historico" -> showHistory()\n            else -> showHome()\n        }
+        when (page) {
+            "inicio" -> showHome()
+            "calculadora" -> showCalculator()
+            "historico" -> showHistory()
+            "ofertas" -> showOfferHistory()
+            else -> showHome()
+        }
     }
 
     private fun showHome() {
