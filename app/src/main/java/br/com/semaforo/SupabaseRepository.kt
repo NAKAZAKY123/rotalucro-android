@@ -7,6 +7,7 @@ import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 
 /**
@@ -60,11 +61,12 @@ object SupabaseRepository {
         return s
     }
 
-    fun listEntries(ctx: Context): JSONArray {
+    fun listEntries(ctx: Context, fromIso: String? = null): JSONArray {
         val (base, key) = config(ctx)
         val s = session(ctx) ?: signInAnonymously(ctx)
+        val filter = if (fromIso.isNullOrBlank()) "" else "&occurred_at=gte." + URLEncoder.encode(fromIso, "UTF-8")
         val result = request(
-            "$base/rest/v1/ledger_entries?select=id,type,category,amount,note,occurred_at&order=occurred_at.desc",
+            "$base/rest/v1/ledger_entries?select=id,type,category,amount,note,occurred_at$filter&order=occurred_at.desc",
             "GET", key, s.accessToken, null
         )
         return JSONArray(result)
